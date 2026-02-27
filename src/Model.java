@@ -31,7 +31,8 @@ SOFTWARE.
  */ 
 public class Model {
 	
-	 private  GameObject Player;
+	 private  GameObject Player1;
+	 private GameObject Player2;
 	 private Controller controller = Controller.getInstance();
 	 private  CopyOnWriteArrayList<GameObject> EnemiesList  = new CopyOnWriteArrayList<GameObject>();
 	 private  CopyOnWriteArrayList<GameObject> BulletList  = new CopyOnWriteArrayList<GameObject>();
@@ -56,9 +57,10 @@ public class Model {
 	public Model() {
 		 //setup game world 
 		//Player 
-		Player= new GameObject("res/characters/character-sprites.png",50,50,new Point3f(500,850,0));
+		Player1= new GameObject("res/characters/character-sprites.png",50,50,new Point3f(500,850,0));
+		//Player2 = new GameObject("res/characters/TuxClassic.png", 50,50, new Point3f(700, 850, 0));
 		//Enemies  starting with four 
-		platforms.add(new Platform(0, 925, 2000, 50));
+		platforms.add(new Platform(0, 925, 1000, 30));
 		/*
 		platforms.add(new Platform(400, 700, 10, 32));
 	    platforms.add(new Platform(200, 850, 10, 32));
@@ -67,9 +69,7 @@ public class Model {
 		//EnemiesList.add(new GameObject("res/enemies/yeOldyNecroGuy.png", 50, 50, new Point3f(400, 850, 0)));
 		//EnemiesList.add(new GameObject("res/enemies/yeOldyNecroGuy.png", 50, 50, new Point3f(200, 850, 0)));
 		/*EnemiesList.add(new GameObject("res/UFO.png",50,50,new Point3f(((float)Math.random()*50+400 ),0,0))); 
-		EnemiesList.add(new GameObject("res/UFO.png",50,50,new Point3f(((float)Math.random()*50+500 ),0,0)));
-		EnemiesList.add(new GameObject("res/UFO.png",50,50,new Point3f(((float)Math.random()*100+500 ),0,0)));
-		EnemiesList.add(new GameObject("res/UFO.png",50,50,new Point3f(((float)Math.random()*100+400 ),0,0)));
+		
 		*/
 		
 	    
@@ -78,8 +78,10 @@ public class Model {
 	// This is the heart of the game , where the model takes in all the inputs ,decides the outcomes and then changes the model accordingly. 
 	public void gamelogic() 
 	{
+		spawnPlatforms();
 		// Player Logic first 
-		playerLogic(); 
+		playerLogic(Player1, 'a', 'd', ' '); 
+		//playerLogic(Player2, 'b', 'm', 'h');
 		//Object[] t = EnemiesList.stream().filter(e -> e.getCentre().getY() == 0.0f).toArray();
 		// Enemy Logic next;
 		enemyLogic();
@@ -98,20 +100,20 @@ public class Model {
 		
 		//see if they hit anything 
 		// using enhanced for-loop style as it makes it alot easier both code wise and reading wise too 
-		for (GameObject temp : EnemiesList) 
-		{
-		for (GameObject Bullet : BulletList) 
-		{
-			if ( Math.abs(temp.getCentre().getX()- Bullet.getCentre().getX())< temp.getWidth() 
-				&& Math.abs(temp.getCentre().getY()- Bullet.getCentre().getY()) < temp.getHeight())
-			{
-				EnemiesList.remove(temp);
-				BulletList.remove(Bullet);
-				Score++;
-				enemiesKilled++;
-			}  
-		}
-		}
+//		for (GameObject temp : EnemiesList) 
+//		{
+//		for (GameObject Bullet : BulletList) 
+//		{
+//			if ( Math.abs(temp.getCentre().getX()- Bullet.getCentre().getX())< temp.getWidth() 
+//				&& Math.abs(temp.getCentre().getY()- Bullet.getCentre().getY()) < temp.getHeight())
+//			{
+//				EnemiesList.remove(temp);
+//				BulletList.remove(Bullet);
+//				Score++;
+//				enemiesKilled++;
+//			}  
+//		}
+//		}
 		
 		
 	}
@@ -172,7 +174,7 @@ public class Model {
 			} 
 		}
 		
-		EnemiesList.removeIf(e -> e.getCentre().getY() > 1500);
+		//EnemiesList.removeIf(e -> e.getCentre().getY() > 1500);
 		
 		/*if (EnemiesList.size()<2)
 		{
@@ -203,21 +205,20 @@ public class Model {
 		
 	}
 
-	private void playerLogic() {
+	private void playerLogic(GameObject Player, char leftKey, char rightKey, char jumpKey) {
 		boolean foundLanding = false;
 		
-		spawnPlatforms();
 		// smoother animation is possible if we make a target position  // done but may try to change things for students  
 		//resets horizontal velocity each frame
 		currentVelocityX = 0;
 		
 		
-		if(Controller.getInstance().isKeyAPressed()){
+		if(Controller.getInstance().isKeyPressed(leftKey)) { //isKeyAPressed()){
 			currentVelocityX = -3;
 			facingLeft = true;
 		}
 		
-		if(Controller.getInstance().isKeyDPressed()){
+		if(Controller.getInstance().isKeyPressed(rightKey)){
 			currentVelocityX = 3;
 			facingLeft = false;
 		}
@@ -226,7 +227,7 @@ public class Model {
 		
 		
 		
-		if(Controller.getInstance().isKeySpacePressed() /*&& isGrounded*/)
+		if(Controller.getInstance().isKeyPressed(jumpKey) /*&& isGrounded*/)
 		{
 			//CreateBullet();
 			if (jumpsRemaining == 2 ) {
@@ -311,13 +312,17 @@ public class Model {
 		
 		Score = (int) (totalDistanceClimbed / 8) + (enemiesKilled * 250);
 		
-//		if(controller.isKeyKPressed()) {
-//			performSlash();
-//		}
+		if(controller.isKeyPressed('k')) {
+			performSlash(Player1);
+		}
+		
+//		if(controller.isKeyPressed('j')) { 
+//			performSlash(Player2);
+//		} for when we have player2 implemented
 		
 	}
 	
-	private void performSlash() {
+	private void performSlash(GameObject Player) {
 		float slashRange = 30; 
 		float playerX = Player.getCentre().getX();
 		float playerY = Player.getCentre().getY();
@@ -378,19 +383,23 @@ public class Model {
 			
 			System.out.println("spawned a batch of " + platformsPerBatch);
 			
-			platforms.removeIf(q -> q.y > 1500);
+			//platforms.removeIf(q -> q.y > 1500);
 			
 		}
 		
 	}
 
-	private void CreateBullet() {
-		BulletList.add(new GameObject("res/Bullet.png",32,64,new Point3f(Player.getCentre().getX(),Player.getCentre().getY(),0.0f)));
-		
-	}
+//	private void CreateBullet() {
+//		BulletList.add(new GameObject("res/Bullet.png",32,64,new Point3f(Player.getCentre().getX(),Player.getCentre().getY(),0.0f)));
+//		
+//	}
 
-	public GameObject getPlayer() {
-		return Player;
+	public GameObject getPlayer1() {
+		return Player1;
+	}
+	
+	public GameObject getPlayer2() {
+		return Player2;
 	}
 
 	public CopyOnWriteArrayList<GameObject> getEnemies() {
@@ -568,4 +577,3 @@ MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
 MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
  */
-

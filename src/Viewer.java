@@ -48,7 +48,8 @@ SOFTWARE.
  */ 
 public class Viewer extends JPanel {
 	private long CurrentAnimationTime= 0; 
-	private BufferedImage playerSheet;
+	private BufferedImage playerSheetHero;
+	private BufferedImage playerSheetPenguin;
 	private BufferedImage spikeSheet;
 	private BufferedImage platformTile;
 	private BufferedImage backgroundImage;
@@ -63,7 +64,8 @@ public class Viewer extends JPanel {
 		this.gameworld=World;
 		// TODO Auto-generated constructor stub
 		try {
-			this.playerSheet = ImageIO.read(new File("res/characters/character-sprites.png"));
+			this.playerSheetPenguin = ImageIO.read(new File("res/characters/TuxClassic.png"));
+			this.playerSheetHero = ImageIO.read(new File("res/characters/character-sprites.png"));
 			this.spikeSheet = ImageIO.read(new File("res/enemies/ye_Oldy_spike_Guy.png"));
 			this.platformTile = ImageIO.read(new File("res/dirt_tile.png"));
 			this.backgroundImage = ImageIO.read(new File("res/backgrounds/sky1.png"));
@@ -103,17 +105,23 @@ public class Viewer extends JPanel {
 		
 		
 		//Draw player Game Object 
-		int x = (int) gameworld.getPlayer().getCentre().getX();
-		int y = (int) gameworld.getPlayer().getCentre().getY();
-		int width = (int) gameworld.getPlayer().getWidth();
-		int height = (int) gameworld.getPlayer().getHeight();
-		String texture = gameworld.getPlayer().getTexture();
+		int x1 = (int) gameworld.getPlayer1().getCentre().getX();
+		int y1 = (int) gameworld.getPlayer1().getCentre().getY();
+		int width1= (int) gameworld.getPlayer1().getWidth();
+		int height1 = (int) gameworld.getPlayer1().getHeight();
+		String texture1 = gameworld.getPlayer1().getTexture();
 		
+		int x2 = (int) gameworld.getPlayer2().getCentre().getX();
+		int y2 = (int) gameworld.getPlayer2().getCentre().getY();
+		int width2 = (int) gameworld.getPlayer2().getWidth();
+		int height2 = (int) gameworld.getPlayer2().getHeight();
+		String texture2 = gameworld.getPlayer2().getTexture();
 		//Draw background 
 		drawBackground(g);
 		
 		//Draw player
-		drawPlayer(x, y, width, height, g);
+		drawPlayer(playerSheetHero, x1, y1, width1, height1, g);
+		//drawPlayer(playerSheetPenguin, x2, y2, width2, height2, g);
 		  
 		//Draw Bullets 
 		// change back 
@@ -208,71 +216,81 @@ public class Viewer extends JPanel {
 	}
 	
 
-	private void drawPlayer(int x, int y, int width, int height, Graphics g) { 
+	private void drawPlayer(BufferedImage playerSheet, int x, int y, int width, int height, Graphics g) { 
 		//File TextureToLoad = new File(texture);  //should work okay on OSX and Linux but check if you have issues depending your eclipse install or if your running this without an IDE 
 			//Image myImage = ImageIO.read(TextureToLoad);
 			//The sprite is 32x32 pixel wide and 4 of them are placed together so we need to grab a different one each time 
 			//remember your training :-) computer science everything starts at 0 so 32 pixels gets us to 31  
 		if (playerSheet == null) return;
-
-		int spriteW = 32; // Adjust to match the actual pixel width of one sprite
-		int spriteH = 32; // Adjust to match the actual pixel height
-		int sx1, sy1;
-		
-		boolean leftMarker = gameworld.isFacingLeft();
-		boolean isPunching = false;//gameworld.getController().isKeyKPressed();
-		
-		if(isPunching) {
-			int kickFrame = (int) ((CurrentAnimationTime % 60)/20);
-			sx1 = (1+ kickFrame) * spriteW;
-			sy1 = 5 * spriteH;
-		}
-
-		    // Logic based on your specific sheet description
-		else if (!gameworld.isGrounded()) { 
-		        // JUMPING: Cycle through 
-			int jumpFrame = (int)((CurrentAnimationTime % 40) / 10);
-			if (jumpFrame < 2) { // Row 2, Col 5 & 6
-				/*if(gameworld.getCurrentVelocityX() < 0) {
-					leftMarker = !leftMarker;
-				}*/
-				sx1 = (1 + jumpFrame) * spriteW; 
-				sy1 = 1 * spriteH ; //this changes which row to take from at index 1
-			} else { // Row 3, Col 2 & 3
-				sx1 = (1 + (jumpFrame - 2)) * spriteW;
-				sy1 = 2 * spriteH; // Row 3 (index 2)
-			}
-		} else if (Math.abs(gameworld.getCurrentVelocityX()) > 0) {
-			// RUNNING: Row 2, Col 1-4
-		    int runningRightFrame = (int)((CurrentAnimationTime % 60) / 10);
-		    sx1 = (1 + runningRightFrame) * spriteW;
-		    sy1 = 2 * spriteH; 
-		
-		} /*else if (gameworld.getCurrentVelocityX() < 0) {
+//		if(playerSheet == playerSheetHero){
+			int spriteW = 32; // Adjust to match the actual pixel width of one sprite
+			int spriteH = 32; // Adjust to match the actual pixel height
+			int sx1, sy1;
 			
-			int runningLeftFrame = (int)((CurrentAnimationTime % 60) / 10);
-		    sx1 = (1 + runningLeftFrame) * spriteW;
-		    sy1 = 2 * spriteH; 
-			leftMarker = !leftMarker;
-		}*/
-		else {   
-			// STANDING: Row 1, Col 1-4
-		    int standingFrame = (int)((CurrentAnimationTime % 80) / 20);
-		     //System.out.println(standingFrame);
-		        
-		        //just remember there is some buffer space for title and header (+1 will skip over this)
-		    sx1 = (1 + standingFrame) * spriteW; //THIS 1 + GAVE ME SO MUCH TROUBLE!
-			sy1 = 1 * spriteH;   //say had difficulty aligning to the character-sprites lineup
-		}
+			boolean leftMarker = gameworld.isFacingLeft();
+			boolean isPunching = gameworld.getController().isKeyPressed('c');
+			
+			if(isPunching) {
+				int kickFrame = (int) ((CurrentAnimationTime % 60)/20);
+				sx1 = (1+ kickFrame) * spriteW;
+				sy1 = 5 * spriteH;
+			}
+
+			    // Logic based on your specific sheet description
+			else if (!gameworld.isGrounded()) { 
+			        // JUMPING: Cycle through 
+				int jumpFrame = (int)((CurrentAnimationTime % 40) / 10);
+				if (jumpFrame < 2) { // Row 2, Col 5 & 6
+					/*if(gameworld.getCurrentVelocityX() < 0) {
+						leftMarker = !leftMarker;
+					}*/
+					sx1 = (1 + jumpFrame) * spriteW; 
+					sy1 = 1 * spriteH ; //this changes which row to take from at index 1
+				} else { // Row 3, Col 2 & 3
+					sx1 = (1 + (jumpFrame - 2)) * spriteW;
+					sy1 = 2 * spriteH; // Row 3 (index 2)
+				}
+			} else if (Math.abs(gameworld.getCurrentVelocityX()) > 0) {
+				// RUNNING: Row 2, Col 1-4
+			    int runningRightFrame = (int)((CurrentAnimationTime % 60) / 10);
+			    sx1 = (1 + runningRightFrame) * spriteW;
+			    sy1 = 2 * spriteH; 
+			
+			} /*else if (gameworld.getCurrentVelocityX() < 0) {
+				
+				int runningLeftFrame = (int)((CurrentAnimationTime % 60) / 10);
+			    sx1 = (1 + runningLeftFrame) * spriteW;
+			    sy1 = 2 * spriteH; 
+				leftMarker = !leftMarker;
+			}*/
+			else {   
+				// STANDING: Row 1, Col 1-4
+			    int standingFrame = (int)((CurrentAnimationTime % 80) / 20);
+			     //System.out.println(standingFrame);
+			        
+			        //just remember there is some buffer space for title and header (+1 will skip over this)
+			    sx1 = (1 + standingFrame) * spriteW; //THIS 1 + GAVE ME SO MUCH TROUBLE!
+				sy1 = 1 * spriteH;   //say had difficulty aligning to the character-sprites lineup
+			}
+			
+			if (!leftMarker) {
+				g.drawImage(playerSheet, x, y, x + width, y + height, 
+		                sx1, sy1, sx1 + spriteW, sy1 + spriteH, null); //right facing
+			}
+			else {
+				g.drawImage(playerSheet, x, y, x + width, y + height, 
+		                sx1 + spriteW, sy1, sx1, sy1 + spriteH, null); //left facing
+			}
+//		}
+//		else if (playerSheet == playerSheetPenguin) {
+//			int spriteW = 32; // Adjust to match the actual pixel width of one sprite
+//			int spriteH = 32; // Adjust to match the actual pixel height
+//			int sx1, sy1;
+//			
+//			boolean leftMarker = gameworld.isFacingLeft();
+//			boolean isPunching = gameworld.getController().isKeyPressed('k');
+//		}
 		
-		if (!leftMarker) {
-			g.drawImage(playerSheet, x, y, x + width, y + height, 
-	                sx1, sy1, sx1 + spriteW, sy1 + spriteH, null); //right facing
-		}
-		else {
-			g.drawImage(playerSheet, x, y, x + width, y + height, 
-	                sx1 + spriteW, sy1, sx1, sy1 + spriteH, null); //left facing
-		}
 		
 	}
 	
@@ -324,16 +342,12 @@ public class Viewer extends JPanel {
 	    }
 	}
 	
-	private boolean playerInProximity() {
-		
-		return false;
-	}
-
+	
 	private void drawTutorial(Graphics g) {
 		g.setColor(Color.WHITE);
 		g.setFont(new Font("Arial", Font.BOLD, 20));
-		float playerX = gameworld.getPlayer().getCentre().getY();
-		float playerY = gameworld.getPlayer().getCentre().getY();
+		float playerX = gameworld.getPlayer1().getCentre().getY();
+		float playerY = gameworld.getPlayer1().getCentre().getY();
 		
 		if (playerY > 850) {
 			g.drawString("Welcome, Climber! Use 'A' and 'D to move.", 300, 200); 
