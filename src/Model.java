@@ -5,6 +5,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import util.GameObject;
 import util.Point3f;
 import util.Vector3f; 
+import util.Platform;
 /*
  * Created by Abraham Campbell on 15/01/2020.
  *   Copyright (c) 2020  Abraham Campbell
@@ -39,28 +40,36 @@ public class Model {
 	 private ArrayList<Platform> platforms = new ArrayList<>();
 	 
 	 
-	 private int Score=0; 
-	 
-	 
-	 
-	 private int currentVelocityX = 0;
-	 private float velocityY = 0; 
+	 private int Score=0;
+
 	 private float gravity = -0.5f;
 	 private float jumpStrength = 14.0f;
-	 private boolean isGrounded = false;
 	 private int floorLevel = 900;
 	 private int totalDistanceClimbed = 0;
 	 private int enemiesKilled;
-	 private boolean facingLeft = false;
-	 private int jumpsRemaining = 2;
+	 private int scorePenalty = 0;
 	 
 	public Model() {
-		 //setup game world 
-		//Player 
+		 //setup game world
+		//Player 1
 		Player1= new GameObject("res/characters/character-sprites.png",50,50,new Point3f(500,850,0));
-		//Player2 = new GameObject("res/characters/TuxClassic.png", 50,50, new Point3f(700, 850, 0));
+		Player1.setLeftKey('a'); 
+		Player1.setRightKey('d'); 
+		Player1.setJumpKey(' '); 
+		Player1.setAttackKey('c');
+		Player1.setSpriteW(32); 
+		Player1.setSpriteH(32);
+
+		//Player 2
+		Player2 = new GameObject("res/characters/TuxClassic.png", 50,50, new Point3f(700, 850, 0));
+		Player2.setLeftKey('b'); 
+		Player2.setRightKey('m'); 
+		Player2.setJumpKey('h'); 
+		Player2.setAttackKey('j');
+		Player2.setSpriteW(32); 
+		Player2.setSpriteH(32);
 		//Enemies  starting with four 
-		platforms.add(new Platform(0, 925, 1000, 30));
+		platforms.add(new Platform(0, 925, 1000, 30, null));
 		/*
 		platforms.add(new Platform(400, 700, 10, 32));
 	    platforms.add(new Platform(200, 850, 10, 32));
@@ -76,20 +85,19 @@ public class Model {
 	}
 	
 	// This is the heart of the game , where the model takes in all the inputs ,decides the outcomes and then changes the model accordingly. 
-	public void gamelogic() 
+	public void gamelogic()
 	{
 		spawnPlatforms();
-		// Player Logic first 
-		playerLogic(Player1, 'a', 'd', ' '); 
-		//playerLogic(Player2, 'b', 'm', 'h');
-		//Object[] t = EnemiesList.stream().filter(e -> e.getCentre().getY() == 0.0f).toArray();
-		// Enemy Logic next;
+		// Player Logic
+		playerLogic(Player1);
+		playerLogic(Player2);
+		// Camera follows Player1
+		applyCameraScroll(Player1, Player2);
+		Score = (int) (totalDistanceClimbed / 8) + (enemiesKilled * 250) - scorePenalty;
+		// Enemy Logic
 		enemyLogic();
-		// Bullets move next 
-		//bulletLogic();
-		// interactions between objects 
-		gameLogic(); 
-	   
+		// interactions between objects
+		gameLogic();
 	}
 
 	private void gameLogic() { 
@@ -125,19 +133,21 @@ public class Model {
 		    boolean onGround = false;
  		    float enemyX = enemy.getCentre().getX();
 		    float enemyY = enemy.getCentre().getY();
-			float enemyWidth = enemy.getWidth() /2;
+			float enemyWidth = enemy.getWidth();
 			float enemyHeight = enemy.getHeight();
 			
 			for (Platform platform : platforms) {
-				if(enemyX + enemyWidth > platform.x && enemyX < platform.x + platform.width) {
-					if (enemyY + enemyHeight >= platform.y - 5 
+				int platRight = platform.x + platform.width + 100;
+				if(enemyX + enemyWidth > platform.x && enemyX < platRight) {
+					if (enemyY + enemyHeight >= platform.y - 5
 							&& enemyY + enemyHeight<= platform.y + 10) {
 						enemy.getCentre().setY(platform.y - enemyHeight);
 						onGround = true;
-						
-						if (!enemy.getLeftTracker() && (enemyX + enemyWidth) >= (platform.x + platform.width)) {
+						enemy.setPlatform(platform);
+
+						if (!enemy.getLeftTracker() && (enemyX + enemyWidth) >= platRight) {
 	                        enemy.setLeftTracker(true); // Turn Left
-	                    } 
+	                    }
 	                    // If moving LEFT and reaching the LEFT edge of platform
 	                    else if (enemy.getLeftTracker() && enemyX <= platform.x) {
 	                        enemy.setLeftTracker(false); // Turn Right
@@ -148,30 +158,44 @@ public class Model {
 				
 				
 			}
+			
+			
 			enemy.setOnPlatform(onGround);
 			
-			
-			if (onGround && enemy.isWalking()) {
+			boolean chasing = false;
+			if (Player1.getPlatform() != null && Player1.getPlatform() == enemy.getPlatform()) { //If player1 is on platform
+				float walkSpeed = (Player1.getCentre().getX() >= enemy.getCentre().getX()) ? 1 : -1;
+				enemy.getCentre().ApplyVector(new Vector3f(walkSpeed, 0, 0));
+				enemy.setLeftTracker(walkSpeed < 0);
+				chasing = true;
+				if(Math.abs(Player1.getCentre().getX() - enemy.getCentre().getX()) < 30) {
+					enemyAttack(enemy, Player1);
+				}
+			}
+			if (!chasing && Player2.getPlatform() != null && Player2.getPlatform() == enemy.getPlatform()) { //if player2 is on platform
+				float walkSpeed = (Player2.getCentre().getX() >= enemy.getCentre().getX()) ? 1 : -1;
+				enemy.getCentre().ApplyVector(new Vector3f(walkSpeed, 0, 0));
+				enemy.setLeftTracker(walkSpeed < 0);
+				chasing = true;
+				if(Math.abs(Player2.getCentre().getX() - enemy.getCentre().getX()) < 30) {
+					enemyAttack(enemy, Player2);
+				}
+			}
+			if (!chasing && onGround && enemy.isWalking()) {
 				float walkSpeed = enemy.getLeftTracker() ? -0.5f : 0.5f;
 				enemy.getCentre().ApplyVector(new Vector3f(walkSpeed, 0, 0));
 				enemy.setVelocityY(0);
-			}else if(onGround && !enemy.isWalking()) {
-				//Nothing, stay still
+			} else if (!chasing && onGround && !enemy.isWalking()) {
+				// idle — stay still
 			}
-			else {
-				//enemy falling
-				enemy.getCentre().ApplyVector(new Vector3f(0, -2.0f, 0));
-				enemy.setVelocityY(-2.0f);
-			}
+//			else {
+//				//enemy falling
+//				enemy.getCentre().ApplyVector(new Vector3f(0, -2.0f, 0));
+//				enemy.setVelocityY(-2.0f);
+//			}
 			 
-			//see if they get to the top of the screen ( remember 0 is the top 
-			if (!enemy.getOnPlatform() && enemy.getCentre().getY() >900)  // current boundary need to pass value to model 
-			{
-				EnemiesList.remove(enemy);
-				
-				// enemies win so score decreased 
-				Score-= 250;
-			} 
+			//see if they get to the top of the screen ( remember 0 is the top )
+			
 		}
 		
 		//EnemiesList.removeIf(e -> e.getCentre().getY() > 1500);
@@ -205,148 +229,164 @@ public class Model {
 		
 	}
 
-	private void playerLogic(GameObject Player, char leftKey, char rightKey, char jumpKey) {
+	private void playerLogic(GameObject Player) {
 		boolean foundLanding = false;
-		
-		// smoother animation is possible if we make a target position  // done but may try to change things for students  
-		//resets horizontal velocity each frame
-		currentVelocityX = 0;
-		
-		
-		if(Controller.getInstance().isKeyPressed(leftKey)) { //isKeyAPressed()){
-			currentVelocityX = -3;
-			facingLeft = true;
-		}
-		
-		if(Controller.getInstance().isKeyPressed(rightKey)){
-			currentVelocityX = 3;
-			facingLeft = false;
-		}
-			
-		Player.getCentre().ApplyVector( new Vector3f(currentVelocityX,0,0)); 
-		
-		
-		
-		if(Controller.getInstance().isKeyPressed(jumpKey) /*&& isGrounded*/)
-		{
-			//CreateBullet();
-			if (jumpsRemaining == 2 ) {
-				velocityY = jumpStrength;
-				isGrounded = false;
-				jumpsRemaining--; 
-				Controller.getInstance().setKeySpacePressed(false); //THIS LINE IS SO IMPORTANT
-				//^Makes it so that the Space key is not taking up both jumps in one jump
-			}else if(jumpsRemaining ==1) {
-				velocityY = jumpStrength - 2;
-				jumpsRemaining--;
+
+		// resets horizontal velocity each frame
+		Player.setCurrentVelocityX(0);
+
+		// Apply and decay knockback
+		if (Player.getKnockbackX() != 0) {
+			Player.getCentre().ApplyVector(new Vector3f(Player.getKnockbackX(), 0, 0));
+			Player.setKnockbackX(Player.getKnockbackX() * 0.85f); // decay
+			if (Math.abs(Player.getKnockbackX()) < 0.3f) {
+				Player.setKnockbackX(0);
 			}
-			
-			
-		} 
-		
-		Player.getCentre().ApplyVector(new Vector3f(0, (int)velocityY, 0));
-		
-		//THIS IS FLOOR COLLISION
-		
-		
-		if(velocityY<=0)
+		}
+		if (Player.getHitCooldown() > 0) {
+			Player.setHitCooldown(Player.getHitCooldown() - 1);
+		}
+
+		if(Controller.getInstance().isKeyPressed(Player.getLeftKey())) {
+			Player.setCurrentVelocityX(-3);
+			Player.setFacingLeft(true);
+		}
+
+		if(Controller.getInstance().isKeyPressed(Player.getRightKey())){
+			Player.setCurrentVelocityX(3);
+			Player.setFacingLeft(false);
+		}
+
+		Player.getCentre().ApplyVector(new Vector3f(Player.getCurrentVelocityX(),0,0));
+
+		if(Controller.getInstance().isKeyPressed(Player.getJumpKey()))
+		{
+			if (Player.getJumpsRemaining() == 2) {
+				Player.setVelocityY(jumpStrength);
+				Player.setOnPlatform(false);
+				Player.setPlatform(null);
+				Player.setJumpsRemaining(Player.getJumpsRemaining() - 1);
+				Controller.getInstance().setKeyPressed(Player.getJumpKey(), false);
+			}else if(Player.getJumpsRemaining() == 1) {
+				Player.setVelocityY(jumpStrength - 2);
+				Player.setJumpsRemaining(Player.getJumpsRemaining() - 1);
+			}
+		}
+
+		Player.getCentre().ApplyVector(new Vector3f(0, (int)Player.getVelocityY(), 0));
+
+		// FLOOR COLLISION
+		if(Player.getVelocityY() <= 0)
 		{
 			for (Platform p: platforms) {
-				
-				if (Player.getCentre().getX() + 10> p.x - 15 && Player.getCentre().getX() - Player.getWidth() -10 < p.x + p.width + 15) {
-					//are we currently falling?
-					if (Player.getCentre().getY() >= p.y - Player.getHeight() && Player.getCentre().getY() <= p.y + Player.getHeight()) { //creates a catch window
-						Player.getCentre().setY(p.y - Player.getHeight()); //snaps the feet to top of platform
-						velocityY = 0;
+				if (Player.getCentre().getX() + 10 > p.x - 15 && Player.getCentre().getX() - Player.getWidth() - 10 < p.x + p.width + 15) {
+					if (Player.getCentre().getY() >= p.y - Player.getHeight() && Player.getCentre().getY() <= p.y + Player.getHeight()) {
+						Player.getCentre().setY(p.y - Player.getHeight());
+						Player.setVelocityY(0);
 						foundLanding = true;
+						Player.setPlatform(p);
 						break;
 					}
 				}
 			}
 		}
-		
-		
-		isGrounded = foundLanding;
-		
-		if (!isGrounded) {
-			velocityY += gravity;
-		}else {
-			velocityY = 0;
-			jumpsRemaining = 2;
+
+		Player.setOnPlatform(foundLanding);
+
+		if (!Player.getOnPlatform()) {
+			Player.setVelocityY(Player.getVelocityY() + gravity);
+			Player.setPlatform(null);
+			
+		} else {
+			Player.setVelocityY(0);
+			Player.setJumpsRemaining(2);
 		}
-		
-		float scrollAmount = 0;
-		if (true) {
-		    scrollAmount = 400 - Player.getCentre().getY();
-		    
-		    // Move player back to center
-		    Player.getCentre().setY(400);
-		    
-		    // Shift all platforms down
-		    for (Platform p : platforms) {
-		        p.y += scrollAmount;
-		    }
-		    
-		    // Shift enemies down too so they don't get left behind
-		    for (GameObject enemy : EnemiesList) {
-		        enemy.getCentre().ApplyVector(new Vector3f(0, -scrollAmount, 0));
-		    }
+
+		// Attack
+		if(controller.isKeyPressed(Player.getAttackKey())) {
+			performSlash(Player);
 		}
-//		if (Player.getCentre().getY() > 900) {
-//			scrollAmount = 900 + Player.getCentre().getY();
-//			
-//			Player.getCentre().setY(400);
-//		    
-//		    // Shift all platforms down
-//		    for (Platform p : platforms) {
-//		        p.y -= scrollAmount;
-//		    }
-//		    
-//		    // Shift enemies down too so they don't get left behind
-//		    for (GameObject enemy : EnemiesList) {
-//		        enemy.getCentre().ApplyVector(new Vector3f(0, -scrollAmount, 0));
-//		    }
-//		}
-//		
+	}
+
+	private void applyCameraScroll(GameObject scrollPlayer, GameObject otherPlayer) {
+		float scrollAmount = 400 - scrollPlayer.getCentre().getY();
+
+		// Pin scroll player to center
+		scrollPlayer.getCentre().setY(400);
+
+		// Shift the other player by the same amount
+		otherPlayer.getCentre().setY(otherPlayer.getCentre().getY() + scrollAmount);
+
+		// Shift all platforms
+		for (Platform p : platforms) {
+			p.y += scrollAmount;
+		}
+
+		// Shift all enemies
+		for (GameObject enemy : EnemiesList) {
+			enemy.getCentre().ApplyVector(new Vector3f(0, -scrollAmount, 0));
+		}
+
 		totalDistanceClimbed += scrollAmount;
-		
-		Score = (int) (totalDistanceClimbed / 8) + (enemiesKilled * 250);
-		
-		if(controller.isKeyPressed('k')) {
-			performSlash(Player1);
-		}
-		
-//		if(controller.isKeyPressed('j')) { 
-//			performSlash(Player2);
-//		} for when we have player2 implemented
-		
 	}
 	
 	private void performSlash(GameObject Player) {
-		float slashRange = 30; 
+		float slashRange = 60;
 		float playerX = Player.getCentre().getX();
 		float playerY = Player.getCentre().getY();
-		
+
 		for (GameObject enemy : EnemiesList) {
 			float enemyX = enemy.getCentre().getX();
 			float enemyY = enemy.getCentre().getY();
-			
-			if(Math.abs(playerY - enemyY) < 50) { //VERTICAL CHECK FOR LOCATION OF ENEMY vs. PLAYER
-				if (facingLeft) {
-					if(enemyX < playerX && enemyX > playerX-slashRange) {
+
+			if(Math.abs(playerY - enemyY) < 50) {
+				if (Player.isFacingLeft()) {
+					if(enemyX < playerX && enemyX > playerX - slashRange) {
 						EnemiesList.remove(enemy);
 						enemiesKilled++;
 					}
 				}
 				else {
-					if(enemyX < playerX && enemyX > playerX+slashRange) {
+					if(enemyX > playerX && enemyX < playerX + slashRange) {
 						EnemiesList.remove(enemy);
 						enemiesKilled++;
 					}
-					
 				}
 			}
 		}
+	}
+	
+	private void enemyAttack(GameObject enemy, GameObject player) {
+		float attackRange = 30;
+		
+		
+		float enemyX = enemy.getCentre().getX();
+		float enemyY = enemy.getCentre().getY();
+		float playerX = player.getCentre().getX();
+		float playerY = player.getCentre().getY();
+		if (player.getVelocityY() == 0) { //means players can be 
+			if (player.getHitCooldown() == 0 && Math.abs(enemyY - playerY) < 30) {
+				if (Math.abs(enemyX - playerX) < attackRange) {
+					// Knockback: push player away from enemy
+					float knockDirection;
+					if(playerX >= enemyX) {
+						knockDirection = 20f;
+					}
+					else{
+						knockDirection = -20f;
+					}
+					player.setKnockbackX(knockDirection);
+					player.setVelocityY(5f);  // small upward pop
+					player.setHitCooldown(90); // ~1.5 sec invulnrability at 60fps
+					scorePenalty += 100;
+				}
+			}
+		}
+		
+		
+			
+		
+		
 	}
 	
 	private void spawnPlatforms() {
@@ -370,14 +410,17 @@ public class Model {
 				
 				int newWidth = 20 + rand.nextInt(60);
 				
-				platforms.add(new Platform(newX, newY, newWidth, 32));
-				
+				GameObject enemy = null;
 				if (rand.nextInt(10) < 10) {
-					GameObject enemy = new GameObject("res/enemies/Ye_Oldy_Spike_Guy.png", 50, 50, new Point3f(newX+(newWidth/2), newY - 50, 0));
+					enemy = new GameObject("res/enemies/Ye_Oldy_Spike_Guy.png", 50, 50, new Point3f(newX+(newWidth/2), newY - 50, 0));
 					enemy.setWalking(rand.nextBoolean());
 					EnemiesList.add(enemy);
 				
 				}
+				
+				platforms.add(new Platform(newX, newY, newWidth, 32, enemy));
+				
+				
 			}
 			
 			
@@ -410,18 +453,10 @@ public class Model {
 		return BulletList;
 	}
 
-	public int getScore() { 
+	public int getScore() {
 		return Score;
 	}
-	
-	public boolean isGrounded() {
-		return isGrounded;
-	}
-	
-	public int getCurrentVelocityX() {
-		return currentVelocityX;
-	}
-	
+
 	public ArrayList<Platform> getPlatforms(){
 		return platforms;
 	}
@@ -435,24 +470,10 @@ public class Model {
 		return controller;
 	}
 
-	public boolean isFacingLeft() {
-		// TODO Auto-generated method stub
-		return facingLeft;
-	}
- 
 
 }
 
-class Platform {
-    public int x, y, width, height;
 
-    public Platform(int x, int y, int width, int height) {
-        this.x = x;
-        this.y = y;
-        this.width = width;
-        this.height = height;
-    }
-}
 
 
 /* MODEL OF your GAME world 

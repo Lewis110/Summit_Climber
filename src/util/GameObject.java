@@ -1,4 +1,5 @@
 package util;
+
 /*
  * Created by Abraham Campbell on 15/01/2020.
  *   Copyright (c) 2020  Abraham Campbell
@@ -35,8 +36,24 @@ public class GameObject {
 	private boolean leftTracker=true;
 	private float velocityY;
 	private boolean isWalking;
+	private Platform platform;
 	
-	public GameObject() {  
+	// Per-player physics state
+	private int currentVelocityX = 0;
+	private int jumpsRemaining = 2;
+	private boolean facingLeft = false;
+	private float knockbackX = 0;
+	private int hitCooldown = 0;
+
+	// Per-player configurations (key bindings + sprite dimensions)
+	private char leftKey;
+	private char rightKey;
+	private char jumpKey;
+	private char attackKey;
+	private int spriteW = 32;
+	private int spriteH = 32;
+
+	public GameObject() {
 		
 	}
 	
@@ -107,7 +124,103 @@ public class GameObject {
 	public void setWalking(boolean isWalking) {
 		this.isWalking = isWalking;
 	}
-  
+
+	public int getCurrentVelocityX() {
+		return currentVelocityX;
+	}
+
+	public void setCurrentVelocityX(int currentVelocityX) {
+		this.currentVelocityX = currentVelocityX;
+	}
+
+	public int getJumpsRemaining() {
+		return jumpsRemaining;
+	}
+
+	public void setJumpsRemaining(int jumpsRemaining) {
+		this.jumpsRemaining = jumpsRemaining;
+	}
+
+	public boolean isFacingLeft() {
+		return facingLeft;
+	}
+
+	public void setFacingLeft(boolean facingLeft) {
+		this.facingLeft = facingLeft;
+	}
+
+	public float getKnockbackX() {
+		return knockbackX;
+	}
+
+	public void setKnockbackX(float knockbackX) {
+		this.knockbackX = knockbackX;
+	}
+
+	public int getHitCooldown() {
+		return hitCooldown;
+	}
+
+	public void setHitCooldown(int hitCooldown) {
+		this.hitCooldown = hitCooldown;
+	}
+
+	public char getLeftKey() {
+		return leftKey;
+	}
+
+	public void setLeftKey(char leftKey) {
+		this.leftKey = leftKey;
+	}
+
+	public char getRightKey() {
+		return rightKey;
+	}
+
+	public void setRightKey(char rightKey) {
+		this.rightKey = rightKey;
+	}
+
+	public char getJumpKey() {
+		return jumpKey;
+	}
+
+	public void setJumpKey(char jumpKey) {
+		this.jumpKey = jumpKey;
+	}
+
+	public char getAttackKey() {
+		return attackKey;
+	}
+
+	public void setAttackKey(char attackKey) {
+		this.attackKey = attackKey;
+	}
+
+	public int getSpriteW() {
+		return spriteW;
+	}
+
+	public void setSpriteW(int spriteW) {
+		this.spriteW = spriteW;
+	}
+
+	public int getSpriteH() {
+		return spriteH;
+	}
+
+	public void setSpriteH(int spriteH) {
+		this.spriteH = spriteH;
+	}
+
+	public Platform getPlatform() {
+		return platform;
+	}
+
+	public void setPlatform(Platform platform) {
+		this.platform = platform;
+	}
+
 }
 
 /*

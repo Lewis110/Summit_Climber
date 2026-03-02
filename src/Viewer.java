@@ -1,4 +1,5 @@
 import java.awt.Color;
+
 import java.awt.Font;
 import java.util.ArrayList;
 import java.awt.Graphics;
@@ -18,6 +19,7 @@ import javax.swing.JPanel;
 import javax.swing.Timer;
 
 import util.GameObject;
+import util.Platform;
 
 
 /*
@@ -104,24 +106,12 @@ public class Viewer extends JPanel {
 		CurrentAnimationTime++; // runs animation time step 
 		
 		
-		//Draw player Game Object 
-		int x1 = (int) gameworld.getPlayer1().getCentre().getX();
-		int y1 = (int) gameworld.getPlayer1().getCentre().getY();
-		int width1= (int) gameworld.getPlayer1().getWidth();
-		int height1 = (int) gameworld.getPlayer1().getHeight();
-		String texture1 = gameworld.getPlayer1().getTexture();
-		
-		int x2 = (int) gameworld.getPlayer2().getCentre().getX();
-		int y2 = (int) gameworld.getPlayer2().getCentre().getY();
-		int width2 = (int) gameworld.getPlayer2().getWidth();
-		int height2 = (int) gameworld.getPlayer2().getHeight();
-		String texture2 = gameworld.getPlayer2().getTexture();
-		//Draw background 
+		//Draw background
 		drawBackground(g);
-		
-		//Draw player
-		drawPlayer(playerSheetHero, x1, y1, width1, height1, g);
-		//drawPlayer(playerSheetPenguin, x2, y2, width2, height2, g);
+
+		//Draw both players
+		drawPlayer(playerSheetHero, gameworld.getPlayer1(), g);
+		drawPlayer(playerSheetPenguin, gameworld.getPlayer2(), g);
 		  
 		//Draw Bullets 
 		// change back 
@@ -216,115 +206,96 @@ public class Viewer extends JPanel {
 	}
 	
 
-	private void drawPlayer(BufferedImage playerSheet, int x, int y, int width, int height, Graphics g) { 
-		//File TextureToLoad = new File(texture);  //should work okay on OSX and Linux but check if you have issues depending your eclipse install or if your running this without an IDE 
-			//Image myImage = ImageIO.read(TextureToLoad);
-			//The sprite is 32x32 pixel wide and 4 of them are placed together so we need to grab a different one each time 
-			//remember your training :-) computer science everything starts at 0 so 32 pixels gets us to 31  
-		if (playerSheet == null) return;
-//		if(playerSheet == playerSheetHero){
-			int spriteW = 32; // Adjust to match the actual pixel width of one sprite
-			int spriteH = 32; // Adjust to match the actual pixel height
-			int sx1, sy1;
-			
-			boolean leftMarker = gameworld.isFacingLeft();
-			boolean isPunching = gameworld.getController().isKeyPressed('c');
-			
-			if(isPunching) {
-				int kickFrame = (int) ((CurrentAnimationTime % 60)/20);
-				sx1 = (1+ kickFrame) * spriteW;
-				sy1 = 5 * spriteH;
-			}
+	private void drawPlayer(BufferedImage playerSheet, GameObject player, Graphics g) {
+		if (playerSheet == null || player == null) return;
 
-			    // Logic based on your specific sheet description
-			else if (!gameworld.isGrounded()) { 
-			        // JUMPING: Cycle through 
-				int jumpFrame = (int)((CurrentAnimationTime % 40) / 10);
-				if (jumpFrame < 2) { // Row 2, Col 5 & 6
-					/*if(gameworld.getCurrentVelocityX() < 0) {
-						leftMarker = !leftMarker;
-					}*/
-					sx1 = (1 + jumpFrame) * spriteW; 
-					sy1 = 1 * spriteH ; //this changes which row to take from at index 1
-				} else { // Row 3, Col 2 & 3
-					sx1 = (1 + (jumpFrame - 2)) * spriteW;
-					sy1 = 2 * spriteH; // Row 3 (index 2)
-				}
-			} else if (Math.abs(gameworld.getCurrentVelocityX()) > 0) {
-				// RUNNING: Row 2, Col 1-4
-			    int runningRightFrame = (int)((CurrentAnimationTime % 60) / 10);
-			    sx1 = (1 + runningRightFrame) * spriteW;
-			    sy1 = 2 * spriteH; 
-			
-			} /*else if (gameworld.getCurrentVelocityX() < 0) {
-				
-				int runningLeftFrame = (int)((CurrentAnimationTime % 60) / 10);
-			    sx1 = (1 + runningLeftFrame) * spriteW;
-			    sy1 = 2 * spriteH; 
-				leftMarker = !leftMarker;
-			}*/
-			else {   
-				// STANDING: Row 1, Col 1-4
-			    int standingFrame = (int)((CurrentAnimationTime % 80) / 20);
-			     //System.out.println(standingFrame);
-			        
-			        //just remember there is some buffer space for title and header (+1 will skip over this)
-			    sx1 = (1 + standingFrame) * spriteW; //THIS 1 + GAVE ME SO MUCH TROUBLE!
-				sy1 = 1 * spriteH;   //say had difficulty aligning to the character-sprites lineup
+		int x = (int) player.getCentre().getX();
+		int y = (int) player.getCentre().getY();
+		int width = player.getWidth();
+		int height = player.getHeight();
+		int spriteW = player.getSpriteW();
+		int spriteH = player.getSpriteH();
+		int sx1, sy1;
+
+		boolean leftMarker = player.isFacingLeft();
+		boolean isPunching = Controller.getInstance().isKeyPressed(player.getAttackKey());
+
+		if(isPunching) {
+			int kickFrame = (int) ((CurrentAnimationTime % 60)/20);
+			sx1 = (1+ kickFrame) * spriteW;
+			sy1 = 5 * spriteH;
+		}
+		else if (!player.getOnPlatform()) {
+			// JUMPING
+			int jumpFrame = (int)((CurrentAnimationTime % 40) / 10);
+			if (jumpFrame < 2) {
+				sx1 = (1 + jumpFrame) * spriteW;
+				sy1 = 1 * spriteH;
+			} else {
+				sx1 = (1 + (jumpFrame - 2)) * spriteW;
+				sy1 = 2 * spriteH;
 			}
-			
-			if (!leftMarker) {
-				g.drawImage(playerSheet, x, y, x + width, y + height, 
-		                sx1, sy1, sx1 + spriteW, sy1 + spriteH, null); //right facing
-			}
-			else {
-				g.drawImage(playerSheet, x, y, x + width, y + height, 
-		                sx1 + spriteW, sy1, sx1, sy1 + spriteH, null); //left facing
-			}
-//		}
-//		else if (playerSheet == playerSheetPenguin) {
-//			int spriteW = 32; // Adjust to match the actual pixel width of one sprite
-//			int spriteH = 32; // Adjust to match the actual pixel height
-//			int sx1, sy1;
-//			
-//			boolean leftMarker = gameworld.isFacingLeft();
-//			boolean isPunching = gameworld.getController().isKeyPressed('k');
-//		}
-		
-		
+		} else if (Math.abs(player.getCurrentVelocityX()) > 0) {
+			// RUNNING
+			int runningRightFrame = (int)((CurrentAnimationTime % 60) / 10);
+			sx1 = (1 + runningRightFrame) * spriteW;
+			sy1 = 2 * spriteH;
+		}
+		else {
+			// STANDING
+			int standingFrame = (int)((CurrentAnimationTime % 80) / 20);
+			sx1 = (1 + standingFrame) * spriteW;
+			sy1 = 1 * spriteH;
+		}
+
+		if (!leftMarker) {
+			g.drawImage(playerSheet, x, y, x + width, y + height,
+					sx1, sy1, sx1 + spriteW, sy1 + spriteH, null);
+		}
+		else {
+			g.drawImage(playerSheet, x, y, x + width, y + height,
+					sx1 + spriteW, sy1, sx1, sy1 + spriteH, null);
+		}
 	}
 	
 	private void drawSprite(GameObject obj, Image sheet, Graphics g, boolean facingLeft) {
 	    if (sheet == null) return;
 
-	    int spriteW =24; 
-	    int spriteH = 24;
-	    int xOffset = -2;
-	    //int yOffset = 8;
+	    int spriteW =32; 
+	    int spriteH = 32;
 	    
-	    //int gap = -15;
 	    int sx1, sy1;
 
-	    
-	    if (!obj.isWalking() && obj.getOnPlatform()){//FOR NOW
+	    if (gameworld.getPlayer1().getPlatform() == obj.getPlatform()) {
+	    	if(Math.abs(gameworld.getPlayer1().getCentre().getX() - obj.getCentre().getX()) > 30) {
+	    		int walkFrame = (int)((CurrentAnimationTime % 90) / 15);
+		        sx1 = (1+walkFrame) * (spriteW/*+gap*/);
+		        sy1 =  2 * spriteH; 
+	    	}
+	    	else {
+	    		int chargeFrame = (int) ((CurrentAnimationTime % 30)/10);
+		    	sx1 = (1+chargeFrame) * spriteW;
+		    	sy1 = 5* spriteH;
+	    	}
+	    	
+	    }
+	    else if (!obj.isWalking() && obj.getOnPlatform()){//FOR NOW
 	    	// idle animation
-	        int idleFrame = (int)((CurrentAnimationTime % 90) / 30);
-	        sx1 = xOffset + ( idleFrame) * (spriteW /*+gap*/);
-	        sy1 =  0 * spriteH; // Row 2
+	        int idleFrame = (int)((CurrentAnimationTime % 120) / 30);
+	        sx1 =(1+ idleFrame) * (spriteW /*+gap*/);
+	        sy1 =  1 * spriteH; // Row 2
 	    }
 	    else if (obj.getOnPlatform() && obj.getLeftTracker() || obj.getLeftTracker() == false) {
 	    	// walking
-	        int walkFrame = (int)((CurrentAnimationTime % 60) / 20);
-	        sx1 = xOffset + (walkFrame) * (spriteW/*+gap*/);
-	        sy1 =   2 * spriteH; // Row 1
-	    	
-	    }/*else if (playerInProximity()) {
-	    	//animations for charging, make "charge function" for attack
-	    }*/
-	    else {
-	    	sx1 = 0;
-	    	sy1 = 0;
+	        int walkFrame = (int)((CurrentAnimationTime % 90) / 15);
+	        sx1 = (1+walkFrame) * (spriteW/*+gap*/);
+	        sy1 =  2 * spriteH; // Row 1
+	    }else {
+	    	int idleFrame = (int)((CurrentAnimationTime % 120) / 30);
+	        sx1 =(1+ idleFrame) * (spriteW /*+gap*/);
+	        sy1 =  1 * spriteH;
 	    }
+	    
 	    
 	    
 

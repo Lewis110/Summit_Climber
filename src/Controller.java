@@ -1,6 +1,5 @@
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
-import java.util.ArrayList;
 import java.util.HashMap;
 
 /*
@@ -39,7 +38,7 @@ public class Controller implements KeyListener {
 	   private static boolean KeySlashPressed= false;
 	   private static boolean KeyLPressed= false;
 	   private static boolean KeyBracketPressed = false;
-	   private static ArrayList<Character> keysPressed = new ArrayList<>();
+	   private static HashMap<Character, Boolean> keysPressed = new HashMap<>();
 	   
 	   private static final Controller instance = new Controller();
 	   
@@ -71,8 +70,8 @@ public class Controller implements KeyListener {
 		    default:
 		    	//System.out.println("Controller test:  Unknown key pressed");
 		        break;
-		} 
-//		keysPressed.add(e.getKeyChar());
+		}
+		keysPressed.put(e.getKeyChar(), true);
 		
 	 // You can implement to keep moving while pressing the key here . 
 		
@@ -94,16 +93,19 @@ public class Controller implements KeyListener {
 		    default:
 		    	//System.out.println("Controller test:  Unknown key pressed");
 		        break;
-		}  
-		 //upper case 
-//		keysPressed.remove(e.getKeyChar());
+		}
+		keysPressed.put(e.getKeyChar(), false);
 		
 	
 	}
 
 
 	public boolean isKeyPressed(char key) {
-		return keysPressed.contains(key);
+		return keysPressed.getOrDefault(key, false);
+	}
+
+	public void setKeyPressed(char key, boolean pressed) {
+		keysPressed.put(key, pressed);
 	}
 	
 	public boolean isKeyAPressed() {
