@@ -21,7 +21,7 @@ import javax.swing.Timer;
 import util.GameObject;
 import util.Platform;
 
-
+//Lewis Stenson, 24236096
 /*
  * Created by Abraham Campbell on 15/01/2020.
  *   Copyright (c) 2020  Abraham Campbell
@@ -519,7 +519,12 @@ public class Viewer extends JPanel {
 		int barY = 20;
 		int barW = 400;
 		int barH = 25;
-		int maxHP = 10;
+		int maxHP;
+		switch (gameworld.getDif()) {
+			case "Medium": maxHP = 15; break;
+			case "EXTREME": maxHP = 25; break;
+			default: maxHP = 10; break;
+		}
 		int currentHP = gameworld.getBoss().getHealth();
 
 		// Background
@@ -528,7 +533,7 @@ public class Viewer extends JPanel {
 
 		// Red remaining HP
 		float ratio = Math.max(0, (float) currentHP / maxHP);
-		int fillW = (int) (barW * ratio);
+		int fillW = Math.min((int) (barW * ratio), barW);
 		g.setColor(new Color(180, 0, 0));
 		g.fillRect(barX, barY, fillW, barH);
 

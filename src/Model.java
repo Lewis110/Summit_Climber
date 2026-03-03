@@ -6,6 +6,8 @@ import util.GameObject;
 import util.Point3f;
 import util.Vector3f; 
 import util.Platform;
+
+//Lewis Stenson, 24236096
 /*
  * Created by Abraham Campbell on 15/01/2020.
  *   Copyright (c) 2020  Abraham Campbell
@@ -776,7 +778,19 @@ public class Model {
 				new Point3f(500, highest.y - 280, 0));
 			boss.setSpriteW(32);
 			boss.setSpriteH(32);
-			boss.setHealth(10);
+			switch(getDif()) {
+			case "Easy":
+				boss.setHealth(10);
+				break;
+				
+			case "Medium":
+				boss.setHealth(15);
+				break;
+				
+			case "EXTREME":
+				boss.setHealth(25);
+				break;
+			}
 			boss.setWalking(false);
 			bossSpawned = true;
 			EnemiesList.add(boss);
@@ -985,6 +999,12 @@ public class Model {
 	public boolean isGameLost() { return gameLost; }
 	public String getVictoryMessage() { return "The Necromancer has been defeated! The summit is yours!"; }
 	public boolean isBossResting() { return bossRestTimer > 0; }
+
+	public String getCurrentMusicPhase() {
+		if (endGame) return "bossfight";
+		if (dif != null) return "climbing";
+		return "tutorial";
+	}
 }
 
 

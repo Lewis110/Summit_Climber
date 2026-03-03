@@ -1,4 +1,5 @@
 package util;
+//Lewis Stenson, 24236096
 import util.GameObject;
 
 public class Platform {

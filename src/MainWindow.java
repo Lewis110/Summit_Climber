@@ -16,7 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 
 import util.UnitTests;
-
+//Lewis Stenson, 24236096
 /*
  * Created by Abraham Campbell on 15/01/2020.
  *   Copyright (c) 2020  Abraham Campbell
@@ -50,7 +50,8 @@ public class MainWindow {
 	 private static   Viewer canvas = new  Viewer( gameworld);
 	 private KeyListener Controller =new Controller()  ; 
 	 private static   int TargetFPS = 100;
-	 private static boolean startGame= false; 
+	 private static boolean startGame= false;
+	 private static String lastMusicPhase = "tutorial";
 	 private   JLabel BackgroundImageForStartMenu ;
 	  
 	public MainWindow() {
@@ -74,6 +75,7 @@ public class MainWindow {
 					canvas.addKeyListener(Controller);    //adding the controller to the Canvas  
 	            canvas.requestFocusInWindow();   // making sure that the Canvas is in focus so keyboard input will be taking in .
 					startGame=true;
+					util.AudioManager.getInstance().playBackgroundMusic("res/audio/tutorialAudio.wav");
 				}});  
 	        startMenuButton.setBounds(400, 500, 200, 40); 
 	        
@@ -127,10 +129,27 @@ public class MainWindow {
 		// controller input  will happen on its own thread 
 		// So no need to call it explicitly 
 		
-		// model update   
+		// model update
 		gameworld.gamelogic();
-		// view update 
-		
+
+		// music phase check
+		String phase = gameworld.getCurrentMusicPhase();
+		if (!phase.equals(lastMusicPhase)) {
+			switch (phase) {
+				case "tutorial":
+					util.AudioManager.getInstance().playBackgroundMusic("res/audio/tutorialAudio.wav");
+					break;
+				case "climbing":
+					util.AudioManager.getInstance().playBackgroundMusic("res/audio/climbingAudio.wav");
+					break;
+				case "bossfight":
+					util.AudioManager.getInstance().playBackgroundMusic("res/audio/bossFight.wav");
+					break;
+			}
+			lastMusicPhase = phase;
+		}
+
+		// view update
 		  canvas.updateview(); 
 		
 		// Both these calls could be setup as  a thread but we want to simplify the game logic for you.  
