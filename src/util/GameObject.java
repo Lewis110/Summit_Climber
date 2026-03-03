@@ -44,6 +44,8 @@ public class GameObject {
 	private boolean facingLeft = false;
 	private float knockbackX = 0;
 	private int hitCooldown = 0;
+	private int health = -1;        // -1 = no health system; boss gets 10
+	private int punchCooldown = 0;   // ticks until player can punch again
 
 	// Per-player configurations (key bindings + sprite dimensions)
 	private char leftKey;
@@ -219,6 +221,22 @@ public class GameObject {
 
 	public void setPlatform(Platform platform) {
 		this.platform = platform;
+	}
+
+	public int getHealth() {
+		return health;
+	}
+
+	public void setHealth(int health) {
+		this.health = health;
+	}
+
+	public int getPunchCooldown() {
+		return punchCooldown;
+	}
+
+	public void setPunchCooldown(int punchCooldown) {
+		this.punchCooldown = punchCooldown;
 	}
 
 }

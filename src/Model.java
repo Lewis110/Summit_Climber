@@ -38,7 +38,7 @@ public class Model {
 	 private  CopyOnWriteArrayList<GameObject> EnemiesList  = new CopyOnWriteArrayList<GameObject>();
 	 private  CopyOnWriteArrayList<GameObject> BulletList  = new CopyOnWriteArrayList<GameObject>();
 	 private ArrayList<Platform> platforms = new ArrayList<>();
-	 
+	 private boolean tutorialFinished = false;
 	 
 	 private int Score=0;
 
@@ -48,11 +48,35 @@ public class Model {
 	 private int totalDistanceClimbed = 0;
 	 private int enemiesKilled;
 	 private int scorePenalty = 0;
-	 
+	 private boolean twoPlayerMode = false;
+	 private boolean modeSelected = false;
+	 private boolean player2InBubble = false;
+	 private String dif = null;
+	 private boolean endGame = false;
+
+	 private GameObject boss;
+	 private boolean bossSpawned = false;
+	 private boolean bossFightActive = false;
+	 private boolean victory = false;
+	 private boolean gameLost = false;
+	 private boolean dialogueActive = false;
+	 private int dialogueIndex = 0;
+	 private boolean dialogueKeyReleased = true;
+	 private int fireballCooldown = 0;
+	 private int fireballsFired = 0;
+	 private int bossRestTimer = 0;
+
+	 private String[] bossDialogue = {
+		 "So... you've made it to the summit.",
+		 "I am the Necromancer of the Old World.",
+		 "Many have climbed... none have survived what comes next.",
+		 "Prepare yourself, climber!"
+	 };
+
 	public Model() {
 		 //setup game world
 		//Player 1
-		Player1= new GameObject("res/characters/character-sprites.png",50,50,new Point3f(500,850,0));
+		Player1= new GameObject("res/characters/character-sprites.png",50,50,new Point3f(950,850,0));
 		Player1.setLeftKey('a'); 
 		Player1.setRightKey('d'); 
 		Player1.setJumpKey(' '); 
@@ -61,7 +85,7 @@ public class Model {
 		Player1.setSpriteH(32);
 
 		//Player 2
-		Player2 = new GameObject("res/characters/TuxClassic.png", 50,50, new Point3f(700, 850, 0));
+		Player2 = new GameObject("res/characters/TuxClassic.png", 50,50, new Point3f(700, -500, 0));
 		Player2.setLeftKey('b'); 
 		Player2.setRightKey('m'); 
 		Player2.setJumpKey('h'); 
@@ -84,21 +108,137 @@ public class Model {
 	    
 	}
 	
+	private void checkModeSelection() {
+		float px = Player1.getCentre().getX();
+
+		// "Solo Run" pillar: x 150-300
+		if (getTutorialFinished() && px >= 50 && px <= 220 && controller.isKeyPressed('c')) {
+			twoPlayerMode = false;
+			modeSelected = true;
+		}
+		// "2 Player" pillar: x 600-750
+		else if (getTutorialFinished() && px >= 300 && px <= 470 && controller.isKeyPressed('c')) {
+			twoPlayerMode = true;
+			modeSelected = true;
+			// Place Player2 next to Player1
+			Player2.getCentre().setX(Player1.getCentre().getX() + 60);
+			Player2.getCentre().setY(Player1.getCentre().getY());
+		}
+	}
+	
+	private void checkDifSelection() {
+		float px = Player1.getCentre().getX();
+		
+		if(px >= 550 && px <= 600 && controller.isKeyPressed('c')) {
+			dif = "easy";
+		}
+		else if (px >= 650 && px <= 700 && controller.isKeyPressed('c')) {
+			dif = "medium";
+		}
+		else if (px >= 750 && px <= 800 && controller.isKeyPressed('c')) {
+			dif = "EXTREME";
+		}
+		
+		// TODO Auto-generated method stub
+		
+	}
+	
 	// This is the heart of the game , where the model takes in all the inputs ,decides the outcomes and then changes the model accordingly. 
 	public void gamelogic()
 	{
+		if (!modeSelected) {
+			playerLogic(Player1);
+			checkModeSelection();
+			return;
+		}
+		if(dif == null && modeSelected) {
+			playerLogic(Player1);
+			if(twoPlayerMode) {
+				if (player2InBubble) {
+					bubbleLogic(Player2);
+				} else {
+					playerLogic(Player2);
+					playerCollision(Player1, Player2);
+				}
+				checkPlayer2Bubble();
+			}
+			checkDifSelection();
+			return;
+		}
+		// Victory — check for restart
+		if (victory) {
+			if (controller.isKeyPressed(' ')) {
+				resetGame();
+			}
+			return;
+		}
+		// Defeat — check for restart
+		if (gameLost) {
+			if (controller.isKeyPressed(' ')) {
+				resetGame();
+			}
+			return;
+		}
+
+		if (endGame) {
+			// Detect player landing on the endgame platform (width==1000)
+			if (!dialogueActive && !bossFightActive && bossSpawned) {
+				for (Platform p : platforms) {
+					if (p.width == 1000 && Player1.getPlatform() == p) {
+						dialogueActive = true;
+						dialogueIndex = 0;
+						break;
+					}
+				}
+			}
+			// When dialogue is active, handle SPACE to advance and freeze all movement
+			if (dialogueActive) {
+				if (controller.isKeyPressed(' ') && dialogueKeyReleased) {
+					dialogueIndex++;
+					dialogueKeyReleased = false;
+					if (dialogueIndex >= bossDialogue.length) {
+						dialogueActive = false;
+						bossFightActive = true;
+					}
+				}
+				if (!controller.isKeyPressed(' ')) {
+					dialogueKeyReleased = true;
+				}
+				return; // freeze all movement during dialogue
+			}
+		}
+		// Full game logic after mode selected
 		spawnPlatforms();
-		// Player Logic
 		playerLogic(Player1);
-		playerLogic(Player2);
+		if (twoPlayerMode) {
+			if (player2InBubble) {
+				bubbleLogic(Player2);
+			} else {
+				playerLogic(Player2);
+				playerCollision(Player1, Player2);
+			}
+			checkPlayer2Bubble();
+		}
 		// Camera follows Player1
 		applyCameraScroll(Player1, Player2);
-		Score = (int) (totalDistanceClimbed / 8) + (enemiesKilled * 250) - scorePenalty;
+		Score = (int) (totalDistanceClimbed / 4) + (enemiesKilled * 250) - scorePenalty;
+		if (Score < 0) {
+			gameLost = true;
+			return;
+		}
 		// Enemy Logic
 		enemyLogic();
+		// Boss AI
+		if (bossFightActive) {
+			bossLogic();
+			fireballLogic();
+		}
 		// interactions between objects
 		gameLogic();
 	}
+
+
+	
 
 	private void gameLogic() { 
 		
@@ -108,7 +248,7 @@ public class Model {
 		
 		//see if they hit anything 
 		// using enhanced for-loop style as it makes it alot easier both code wise and reading wise too 
-//		for (GameObject temp : EnemiesList) 
+//		for (GameObject temp : EnemiesList)      
 //		{
 //		for (GameObject Bullet : BulletList) 
 //		{
@@ -128,8 +268,9 @@ public class Model {
 
 	private void enemyLogic() {
 		// TODO Auto-generated method stub
-		for (GameObject enemy : EnemiesList) 
+		for (GameObject enemy : EnemiesList)
 		{
+			if (enemy == boss) continue; // boss handled by bossLogic()
 		    boolean onGround = false;
  		    float enemyX = enemy.getCentre().getX();
 		    float enemyY = enemy.getCentre().getY();
@@ -172,7 +313,7 @@ public class Model {
 					enemyAttack(enemy, Player1);
 				}
 			}
-			if (!chasing && Player2.getPlatform() != null && Player2.getPlatform() == enemy.getPlatform()) { //if player2 is on platform
+			if (twoPlayerMode && !chasing && Player2.getPlatform() != null && Player2.getPlatform() == enemy.getPlatform()) { //if player2 is on platform
 				float walkSpeed = (Player2.getCentre().getX() >= enemy.getCentre().getX()) ? 1 : -1;
 				enemy.getCentre().ApplyVector(new Vector3f(walkSpeed, 0, 0));
 				enemy.setLeftTracker(walkSpeed < 0);
@@ -246,6 +387,9 @@ public class Model {
 		if (Player.getHitCooldown() > 0) {
 			Player.setHitCooldown(Player.getHitCooldown() - 1);
 		}
+		if (Player.getPunchCooldown() > 0) {
+			Player.setPunchCooldown(Player.getPunchCooldown() - 1);
+		}
 
 		if(Controller.getInstance().isKeyPressed(Player.getLeftKey())) {
 			Player.setCurrentVelocityX(-3);
@@ -302,9 +446,42 @@ public class Model {
 			Player.setJumpsRemaining(2);
 		}
 
-		// Attack
+		// Attack (with punch cooldown during boss fight)
 		if(controller.isKeyPressed(Player.getAttackKey())) {
-			performSlash(Player);
+			if (!bossFightActive || Player.getPunchCooldown() == 0) {
+				performSlash(Player);
+				if (bossFightActive) {
+					Player.setPunchCooldown(50);
+				}
+			}
+		}
+	}
+
+	private void checkPlayer2Bubble() {
+		if (!player2InBubble && Player2.getCentre().getY() > 1000) {
+			player2InBubble = true;
+			Player2.getCentre().setY(900);
+			Player2.setVelocityY(0);
+			Player2.setOnPlatform(false);
+			Player2.setPlatform(null);
+		}
+	}
+
+	private void bubbleLogic(GameObject player) {
+		// Drift X toward Player1's position
+		float diffx = Player1.getCentre().getX() - player.getCentre().getX();
+		if (Math.abs(diffx) > 1f) {
+			player.getCentre().ApplyVector(new Vector3f(Math.signum(diffx) * 2f, 0, 0));
+		}
+
+		// Rise upward (negative Y = higher on screen)
+		player.getCentre().ApplyVector(new Vector3f(0, 6f, 0));
+
+		// Pop when 100 pixels above Player1
+		if (player.getCentre().getY() <= Player1.getCentre().getY() - 100) {
+			player2InBubble = false;
+			player.setVelocityY(0);
+			player.setJumpsRemaining(2);
 		}
 	}
 
@@ -327,11 +504,17 @@ public class Model {
 			enemy.getCentre().ApplyVector(new Vector3f(0, -scrollAmount, 0));
 		}
 
+		// Shift all fireballs
+		for (GameObject fb : BulletList) {
+			fb.getCentre().ApplyVector(new Vector3f(0, -scrollAmount, 0));
+		}
+
 		totalDistanceClimbed += scrollAmount;
+		if (totalDistanceClimbed < 0) totalDistanceClimbed = 0;
 	}
-	
+
 	private void performSlash(GameObject Player) {
-		float slashRange = 60;
+		float slashRange = 80;
 		float playerX = Player.getCentre().getX();
 		float playerY = Player.getCentre().getY();
 
@@ -340,14 +523,23 @@ public class Model {
 			float enemyY = enemy.getCentre().getY();
 
 			if(Math.abs(playerY - enemyY) < 50) {
+				boolean inRange = false;
 				if (Player.isFacingLeft()) {
-					if(enemyX < playerX && enemyX > playerX - slashRange) {
-						EnemiesList.remove(enemy);
-						enemiesKilled++;
-					}
+					inRange = (enemyX < playerX && enemyX > playerX - slashRange);
+				} else {
+					inRange = (enemyX > playerX && enemyX < playerX + slashRange);
 				}
-				else {
-					if(enemyX > playerX && enemyX < playerX + slashRange) {
+				if (inRange) {
+					if (enemy == boss) {
+						boss.setHealth(boss.getHealth() - 1);
+						if (boss.getHealth() <= 0) {
+							EnemiesList.remove(boss);
+							boss = null;
+							bossFightActive = false;
+							victory = true;
+						}
+						break;
+					} else {
 						EnemiesList.remove(enemy);
 						enemiesKilled++;
 					}
@@ -389,53 +581,333 @@ public class Model {
 		
 	}
 	
-	private void spawnPlatforms() {
-		Platform highest = platforms.get(0);
-		for (Platform p : platforms) {  //finds platform highest up on the screen 
-			if (p.y < highest.y) {
-				highest = p;
+	private void bossLogic() {
+		if (boss == null) return;
+		// Decrement boss hit cooldown
+		if (boss.getHitCooldown() > 0) {
+			boss.setHitCooldown(boss.getHitCooldown() - 1);
+		}
+		// Platform collision for boss
+		for (Platform platform : platforms) {
+			int platRight = platform.x + platform.width + 100;
+			if (boss.getCentre().getX() + boss.getWidth() > platform.x && boss.getCentre().getX() < platRight) {
+				if (boss.getCentre().getY() + boss.getHeight() >= platform.y - 5
+						&& boss.getCentre().getY() + boss.getHeight() <= platform.y + 10) {
+					boss.getCentre().setY(platform.y - boss.getHeight());
+					boss.setOnPlatform(true);
+					boss.setPlatform(platform);
+					break;
+				}
 			}
 		}
-		
-		if (highest.y > -100) {
-			Random rand = new Random();
+		// Rest phase: boss stands idle after firing 3 fireballs
+		if (bossRestTimer > 0) {
+			bossRestTimer--;
+			return;
+		}
+		// Chase Player1 at speed 2
+		float dx = Player1.getCentre().getX() - boss.getCentre().getX();
+		float chaseSpeed = (dx > 0) ? 2 : -2;
+		boss.getCentre().ApplyVector(new Vector3f(chaseSpeed, 0, 0));
+		boss.setLeftTracker(chaseSpeed < 0);
+		// Attack Player1 if within range
+		if (Math.abs(Player1.getCentre().getX() - boss.getCentre().getX()) < 40
+				&& Math.abs(Player1.getCentre().getY() - boss.getCentre().getY()) < 50) {
+			bossAttack(boss, Player1);
+		}
+		// Attack Player2 if 2-player and on same platform
+		if (twoPlayerMode && !player2InBubble && Player2.getPlatform() != null
+				&& boss.getPlatform() != null && Player2.getPlatform() == boss.getPlatform()) {
+			if (Math.abs(Player2.getCentre().getX() - boss.getCentre().getX()) < 40
+					&& Math.abs(Player2.getCentre().getY() - boss.getCentre().getY()) < 50) {
+				bossAttack(boss, Player2);
+			}
+		}
+		// Fireball attack
+		fireballCooldown++;
+		if (fireballCooldown >= 120) {
+			fireballCooldown = 0;
+			fireballsFired++;
+			float bossX = boss.getCentre().getX() + boss.getWidth() / 2;
+			float bossY = boss.getCentre().getY() + boss.getHeight() / 2;
+			// Pick target: nearest player
+			float targetX = Player1.getCentre().getX() + Player1.getWidth() / 2;
+			float targetY = Player1.getCentre().getY() + Player1.getHeight() / 2;
+			if (twoPlayerMode && !player2InBubble) {
+				float d1 = Math.abs(bossX - targetX) + Math.abs(bossY - targetY);
+				float p2x = Player2.getCentre().getX() + Player2.getWidth() / 2;
+				float p2y = Player2.getCentre().getY() + Player2.getHeight() / 2;
+				float d2 = Math.abs(bossX - p2x) + Math.abs(bossY - p2y);
+				if (d2 < d1) { targetX = p2x; targetY = p2y; }
+			}
+			float dirX = targetX - bossX;
+			float dirY = targetY - bossY;
+			float length = (float) Math.sqrt(dirX * dirX + dirY * dirY);
+			if (length > 0) { dirX /= length; dirY /= length; }
+			float speed = 5f;
+			GameObject fireball = new GameObject("res/attacks/fireball.png", 30, 30,
+					new Point3f(bossX - 15, bossY - 15, 0));
+			fireball.setKnockbackX(dirX * speed);
+			fireball.setVelocityY(dirY * speed);
+			BulletList.add(fireball);
+			if (fireballsFired >= 3) {
+				bossRestTimer = 240;
+				fireballsFired = 0;
+			}
+		}
+	}
+
+	private void fireballLogic() {
+		for (GameObject fb : BulletList) {
+			// move fireball along its direction, bypassing boundary clamping
+			fb.getCentre().setX(fb.getCentre().getX() + fb.getKnockbackX());
+			fb.getCentre().setY(fb.getCentre().getY() + fb.getVelocityY());
+
+			float fbX = fb.getCentre().getX();
+			float fbY = fb.getCentre().getY();
+			int fbW = fb.getWidth();
+			int fbH = fb.getHeight();
+
+			// fireball hits Player1
+			if (Player1.getHitCooldown() == 0
+					&& fbX + fbW > Player1.getCentre().getX() && fbX < Player1.getCentre().getX() + Player1.getWidth()
+					&& fbY + fbH > Player1.getCentre().getY() && fbY < Player1.getCentre().getY() + Player1.getHeight()) {
+				float knockDir = (Player1.getCentre().getX() >= fbX) ? 20f : -20f;
+				Player1.setKnockbackX(knockDir);
+				Player1.setVelocityY(5f);  // small upward pop
+				Player1.setHitCooldown(90); // ~1.5 sec invulnerability at 60fps
+				scorePenalty += 100;
+				BulletList.remove(fb);
+				continue;
+			}
+
+			// fireball hits Player2
+			if (twoPlayerMode && !player2InBubble && Player2.getHitCooldown() == 0
+					&& fbX + fbW > Player2.getCentre().getX() && fbX < Player2.getCentre().getX() + Player2.getWidth()
+					&& fbY + fbH > Player2.getCentre().getY() && fbY < Player2.getCentre().getY() + Player2.getHeight()) {
+				float knockDir = (Player2.getCentre().getX() >= fbX) ? 20f : -20f;
+				Player2.setKnockbackX(knockDir);
+				Player2.setVelocityY(5f);  // small upward pop
+				Player2.setHitCooldown(90); // ~1.5 sec invulnerability at 60fps
+				scorePenalty += 100;
+				BulletList.remove(fb);
+				continue;
+			}
+
+			// remove fireballs that fly off screen
+			if (fbX < -100 || fbX >  900 || fbY < 0 || fbY > 900) {
+				BulletList.remove(fb);
+			}
+		}
+	}
+
+	private void bossAttack(GameObject bossObj, GameObject player) {
+		if (player.getHitCooldown() > 0) return;
+		if (bossObj.getHitCooldown() > 0) return;
+		float playerX = player.getCentre().getX();
+		float bossX = bossObj.getCentre().getX();
+		float knockDirection = (playerX >= bossX) ? 25f : -25f;
+		player.setKnockbackX(knockDirection);
+		player.setVelocityY(7f);
+		player.setHitCooldown(90);
+		bossObj.setHitCooldown(60);
+		scorePenalty += 200;
+	}
+
+	private void playerCollision(GameObject p1, GameObject p2) {
+		float p1x = p1.getCentre().getX();
+		float p1y = p1.getCentre().getY();
+		float p2x = p2.getCentre().getX();
+		float p2y = p2.getCentre().getY();
+		int w1 = p1.getWidth(), h1 = p1.getHeight();
+		int w2 = p2.getWidth(), h2 = p2.getHeight();
+
+		// Check horizontal overlap
+		boolean overlapX = (p1x + w1 > p2x) && (p1x < p2x + w2);
+		if (!overlapX) return;
+
+		float p1Bottom = p1y + h1;
+		float p2Bottom = p2y + h2;
+
+		// Head-bounce: P1 landing on P2
+		if (p1.getVelocityY() <= 0 && p1Bottom >= p2y && p1Bottom <= p2y + 15 && p1y < p2y) {
+			p1.getCentre().setY(p2y - h1);
+			p1.setVelocityY(0);
+			p1.setOnPlatform(true);
+			p1.setJumpsRemaining(2);
+			return;
+		}
+		// Head-bounce: P2 landing on P1
+		if (p2.getVelocityY() <= 0 && p2Bottom >= p1y && p2Bottom <= p1y + 15 && p2y < p1y) {
+			p2.getCentre().setY(p1y - h2);
+			p2.setVelocityY(0);
+			p2.setOnPlatform(true);
+			p2.setJumpsRemaining(2);
+			return;
+		}
+
+		// Side push: full AABB overlap
+		boolean overlapY = (p1y + h1 > p2y) && (p1y < p2y + h2);
+		if (overlapX && overlapY) {
+			float overlapLeft = (p1x + w1) - p2x;
+			float overlapRight = (p2x + w2) - p1x;
+			float pushAmount = Math.min(overlapLeft, overlapRight);
+			float half = pushAmount / 2.0f;
+
+			if (p1x < p2x) {
+				p1.getCentre().setX(p1x - half);
+				p2.getCentre().setX(p2x + half);
+			} else {
+				p1.getCentre().setX(p1x + half);
+				p2.getCentre().setX(p2x - half);
+			}
+		}
+	}
+
+	private void spawnPlatforms() {
+		if(getTotalDistanceClimbed() >= 10000 && endGame == false) {
+			// Find the current highest platform and place endgame platform above it
+			Platform highest = platforms.get(0);
+			for (Platform p : platforms) {
+				if (p.y < highest.y) highest = p;
+			}
+			platforms.add(new Platform(0, highest.y - 200, 1000, 30, null));
+			boss = new GameObject("res/enemies/YeOldyNecroGuy.png", 80, 80,
+				new Point3f(500, highest.y - 280, 0));
+			boss.setSpriteW(32);
+			boss.setSpriteH(32);
+			boss.setHealth(10);
+			boss.setWalking(false);
+			bossSpawned = true;
+			EnemiesList.add(boss);
+			setEndGame(true);
+		}
+		else if (endGame == true) {
 			
-			
-			int platformsPerBatch = 1 + rand.nextInt(3);
-			
-			for(int i = 0; i < platformsPerBatch; i++) {
-				int verticalVariation = 100 - 	rand.nextInt(200);
-				int newY = highest.y - (160 + verticalVariation);
-				int newX = rand.nextInt(700);
-				
-				int newWidth = 20 + rand.nextInt(60);
-				
-				GameObject enemy = null;
-				if (rand.nextInt(10) < 10) {
-					enemy = new GameObject("res/enemies/Ye_Oldy_Spike_Guy.png", 50, 50, new Point3f(newX+(newWidth/2), newY - 50, 0));
-					enemy.setWalking(rand.nextBoolean());
-					EnemiesList.add(enemy);
-				
+		}
+		else {
+			Platform highest = platforms.get(0);
+			for (Platform p : platforms) {  //finds platform highest up on the screen 
+				if (p.y < highest.y) {
+					highest = p;
 				}
-				
-				platforms.add(new Platform(newX, newY, newWidth, 32, enemy));
-				
-				
 			}
 			
-			
-			System.out.println("spawned a batch of " + platformsPerBatch);
-			
-			//platforms.removeIf(q -> q.y > 1500);
-			
+			if (highest.y > -100) {
+				Random rand = new Random();
+				
+				
+				int platformsPerBatch = 1 + rand.nextInt(3);
+				
+				for(int i = 0; i < platformsPerBatch; i++) {
+					int verticalVariation = 100 - 	rand.nextInt(200);
+					int newY = highest.y - (160 + verticalVariation);
+					int newX = rand.nextInt(700);
+					
+					int newWidth = 20 + rand.nextInt(60);
+					
+					GameObject enemy = null;
+					if(dif.equals("easy")) {
+						if (rand.nextInt(10) < 3) {
+							enemy = new GameObject("res/enemies/Ye_Oldy_Spike_Guy.png", 50, 50, new Point3f(newX+(newWidth/2), newY - 50, 0));
+							enemy.setWalking(rand.nextBoolean());
+							EnemiesList.add(enemy);
+						}
+					}
+					else if(dif.equals("medium")) {
+						if (rand.nextInt(10) < 5) {
+							enemy = new GameObject("res/enemies/Ye_Oldy_Spike_Guy.png", 50, 50, new Point3f(newX+(newWidth/2), newY - 50, 0));
+							enemy.setWalking(rand.nextBoolean());
+							EnemiesList.add(enemy);
+						
+						}
+					}
+					else if(dif.equals("EXTREME")) {
+						enemy = new GameObject("res/enemies/Ye_Oldy_Spike_Guy.png", 50, 50, new Point3f(newX+(newWidth/2), newY - 50, 0));
+						enemy.setWalking(rand.nextBoolean());
+						EnemiesList.add(enemy);
+					}
+	
+					platforms.add(new Platform(newX, newY, newWidth, 32, enemy));
+					
+					
+				}
+				
+				
+				System.out.println("spawned a batch of " + platformsPerBatch);
+				
+				//platforms.removeIf(q -> q.y > 1500);
+				
+			}
 		}
 		
 	}
 
 //	private void CreateBullet() {
 //		BulletList.add(new GameObject("res/Bullet.png",32,64,new Point3f(Player.getCentre().getX(),Player.getCentre().getY(),0.0f)));
-//		
+//
 //	}
+
+	private void resetGame() {
+		// Reset players to spawn positions
+		Player1.getCentre().setX(950);
+		Player1.getCentre().setY(850);
+		Player1.setVelocityY(0);
+		Player1.setKnockbackX(0);
+		Player1.setHitCooldown(0);
+		Player1.setPunchCooldown(0);
+		Player1.setOnPlatform(false);
+		Player1.setPlatform(null);
+		Player1.setJumpsRemaining(2);
+		Player1.setFacingLeft(false);
+
+		Player2.getCentre().setX(700);
+		Player2.getCentre().setY(-500);
+		Player2.setVelocityY(0);
+		Player2.setKnockbackX(0);
+		Player2.setHitCooldown(0);
+		Player2.setPunchCooldown(0);
+		Player2.setOnPlatform(false);
+		Player2.setPlatform(null);
+		Player2.setJumpsRemaining(2);
+		Player2.setFacingLeft(false);
+
+		// Clear world
+		EnemiesList.clear();
+		BulletList.clear();
+		platforms.clear();
+		platforms.add(new Platform(0, 925, 1000, 30, null));
+
+		// Reset score and tracking
+		Score = 0;
+		totalDistanceClimbed = 0;
+		enemiesKilled = 0;
+		scorePenalty = 0;
+
+		// Reset game state
+		tutorialFinished = false;
+		twoPlayerMode = false;
+		modeSelected = false;
+		player2InBubble = false;
+		dif = null;
+		endGame = false;
+
+		// Reset boss state
+		boss = null;
+		bossSpawned = false;
+		bossFightActive = false;
+		victory = false;
+		gameLost = false;
+		dialogueActive = false;
+		dialogueIndex = 0;
+		dialogueKeyReleased = true;
+		fireballCooldown = 0;
+		fireballsFired = 0;
+		bossRestTimer = 0;
+
+		// Consume the space key so it doesn't immediately trigger a jump
+		controller.setKeyPressed(' ', false);
+	}
 
 	public GameObject getPlayer1() {
 		return Player1;
@@ -470,8 +942,51 @@ public class Model {
 		return controller;
 	}
 
+	public boolean isPlayer2InBubble() { return player2InBubble; }
 
+	public boolean isTwoPlayerMode() {
+		return twoPlayerMode;
+	}
+
+	public boolean isModeSelected() {
+		return modeSelected;
+	}
+	
+	public boolean getTutorialFinished() {
+		return tutorialFinished;
+	}
+	
+	public void setTutorialFinished(boolean tutorialFinished) {
+		this.tutorialFinished = tutorialFinished;
+	}
+
+	public String getDif() {
+		return dif;
+	}
+
+	public void setDif(String dif) {
+		this.dif = dif;
+	}
+
+	public boolean getEndGame() {
+		return endGame;
+	}
+	
+	public void setEndGame(boolean endGame) {
+		this.endGame = endGame;
+	}
+
+	public GameObject getBoss() { return boss; }
+	public boolean isBossFightActive() { return bossFightActive; }
+	public boolean isDialogueActive() { return dialogueActive; }
+	public int getDialogueIndex() { return dialogueIndex; }
+	public String[] getBossDialogue() { return bossDialogue; }
+	public boolean isVictory() { return victory; }
+	public boolean isGameLost() { return gameLost; }
+	public String getVictoryMessage() { return "The Necromancer has been defeated! The summit is yours!"; }
+	public boolean isBossResting() { return bossRestTimer > 0; }
 }
+
 
 
 
